@@ -1,3 +1,4 @@
+import io
 import os
 import sys
 import shutil
@@ -22,9 +23,10 @@ class TestMWC(TestCase):
         with open("test.md", "w+") as f:
             f.write("this is a markdown file!")
         testargs = ["mwc.cli", "test.md"]
-        with patch.object(sys, 'argv', testargs):
-            test = main()
-            self.assertEqual(test, 5)
+        with patch.object(sys, 'argv', testargs), patch('sys.stdout', new_callable=io.StringIO) as stdout:
+            # The return value of main() becomes the exit code of the installed `mwc` command
+            self.assertIsNone(main())
+        self.assertEqual(stdout.getvalue().splitlines()[-1], "5")
         os.remove("test.md")
 
     def test_multiple_markdown_files(self):
@@ -37,9 +39,10 @@ class TestMWC(TestCase):
         with open("test/test2.md", "w+") as f:
             f.write("this is a markdown file number 2!")
         testargs = ["mwc.cli", "test/test1.md", "test/test2.md"]
-        with patch.object(sys, 'argv', testargs):
-            test = main()
-            self.assertEqual(test, 12)
+        with patch.object(sys, 'argv', testargs), patch('sys.stdout', new_callable=io.StringIO) as stdout:
+            # The return value of main() becomes the exit code of the installed `mwc` command
+            self.assertIsNone(main())
+        self.assertEqual(stdout.getvalue().splitlines()[-1], "12")
         shutil.rmtree("test")
 
     def test_file_does_not_exist(self):
