@@ -13,6 +13,7 @@ No longer counted:
 Counted differently:
 - Words joined by an em dash or an entity such as `&nbsp;` are separate words.
 - Each Chinese character and Japanese kana is a word.
+- Text that only looks like a footnote or link definition is no longer dropped, such as a wrapped line that starts with `[12]`, or `[Name]: some words`.
 
 Command line:
 - Folders and standard input (`-`) are accepted.
