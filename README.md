@@ -8,7 +8,7 @@ A word counter for raw Markdown files, excluding punctuation, footnotes, and spe
 
 You will need...
 
-- 🐍 Python 3
+- 🐍 Python 3.10 or newer
 - 🐑 PIP3 or a [clone](https://github.com/gandreadis/markdown-word-count.git) of this repo.
 
 ## ▶ Usage
@@ -49,8 +49,11 @@ If this doesn't work, try `python3` instead of `python`.
 Run this to execute all tests:
 
 ```
+pip install .
 python -m unittest discover
 ```
+
+The end-to-end tests run the installed `mwc` command. They are skipped if it isn't installed.
 
 ## 💬 Ports to Other Programming Languages
 

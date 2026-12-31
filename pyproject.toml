@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "markdown-word-count"
+version = "0.2.0"
+description = "Word counter for raw Markdown files"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Georgios Andreadis", email = "info@gandreadis.com" }]
+requires-python = ">=3.10"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://github.com/gandreadis/markdown-word-count"
+
+[project.scripts]
+mwc = "mwc.cli:main"
+
+[tool.setuptools]
+packages = ["mwc"]
