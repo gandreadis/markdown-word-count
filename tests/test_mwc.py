@@ -218,3 +218,57 @@ foo bar
 ## header2 {#header2}
         """)
         self.assertEqual(count_words_in_markdown(text), 4)
+
+    def assert_counts(self, cases):
+        for text, count in cases:
+            with self.subTest(text=text):
+                self.assertEqual(count_words_in_markdown(text), count)
+
+    def test_less_than_sign(self):
+        self.assert_counts([
+            ("if a < b then\n\nmany words here\n\n> quoted text", 9),
+            ("when $0 < k < 1$ and c > d ok", 8),
+            ("x <- y and z -> w", 5),
+        ])
+
+    def test_multiline_html(self):
+        self.assert_counts([
+            ('one <img\n    src="a.png"\n    alt="some > words"\n> two', 2),
+            ("<input disabled>one</input >\n<https://example.com> two <br/>", 2),
+            ('<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN">\none', 1),
+            ("one\n<!--\n> hidden words\n\nmore\n-->\ntwo", 2),
+            ("`<!--open` a comment\n\nand close it with `-->`", 7),
+        ])
+
+    def test_indented_text_in_lists(self):
+        self.assert_counts([
+            ("- one two\n  three four", 4),
+            ("1. one two\n   three four", 4),
+            ("- one\n    1. two three\n    + four", 4),
+            ("- one\n\n    second paragraph", 3),
+            ("- one\n\n        indented code\n\ntwo", 2),
+            ("- one\n\ntwo\n\n    indented code", 2),
+            ("one two\n  three four", 4),
+        ])
+
+    def test_indented_lines_in_raw_blocks(self):
+        self.assert_counts([
+            ("```\nif x\n    return y\n```\none", 3),
+            ("- one\n\n  ```\n  some code\n  ```\n\n  two", 2),
+            ("<style>\n  a { color: red }\n</style>\none", 1),
+        ])
+
+    def test_blank_line_with_spaces(self):
+        self.assert_counts([("one two\n\n    \nthree four", 4)])
+
+    def test_lines_starting_with_brackets(self):
+        self.assert_counts([
+            ("[Editor] wrote this text", 4),
+            ("[my link][ref] and more words", 5),
+            ("[note]\nnext line here", 4),
+            ("one\n\n[ref]: https://example.com\n[^1]: a note\n    with more text\n\ntwo", 2),
+            ("[![build status][badge]][link]\n\none", 1),
+        ])
+
+    def test_text_after_header_id(self):
+        self.assert_counts([("# One {#one} two {three}", 3)])
