@@ -71,6 +71,22 @@ class TestInstalledCommand(TestCase):
             "files": [{"file": "one.md", "words": 1}, {"file": "two.md", "words": 2}],
         }))
 
+    def test_limits(self):
+        self.write("one.md", b"one two three")
+        for args, code, message in [
+            (["--min", "3", "--max", "3"], 0, ""),
+            (["--min", "4"], 1, "Too few words: 3, but the minimum is 4"),
+            (["--max", "0"], 1, "Too many words: 3, but the maximum is 0"),
+        ]:
+            with self.subTest(args=args):
+                result = self.run_command("--quiet", *args, "one.md")
+                self.assertEqual((result.returncode, result.stdout, result.stderr.strip()), (code, "3\n", message))
+
+    def test_reading_time(self):
+        self.write("one.md", b"one two three")
+        self.assertEqual(self.run_mwc("--wpm", "2", "one.md"),
+                         (0, ["Reading time in minutes: 2", "Number of words in file one.md", "3"]))
+
     def test_empty_file(self):
         self.write("empty.md", b"")
         self.assertEqual(self.run_mwc("empty.md"), (0, ["Number of words in file empty.md", "0"]))
@@ -100,6 +116,7 @@ class TestInstalledCommand(TestCase):
         os.mkdir(os.path.join(self.folder, "folder"))
         for args, code, message in [
             ([], 2, "required: FILE"),
+            (["--wpm", "0", "one.md"], 2, "argument --wpm: must be at least 1"),
             (["missing.md"], 1, "missing.md could not be opened"),
             (["folder"], 1, "folder has no Markdown files"),
             (["latin1.md"], 1, "latin1.md could not be read"),

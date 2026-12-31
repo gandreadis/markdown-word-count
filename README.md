@@ -42,6 +42,14 @@ cat text1.md | mwc -
 
 For scripts, `--quiet` prints only the total, and `--json` prints all counts as JSON.
 
+To check the length of a text, for example in CI, set limits for the total. `mwc` exits with status 1 if they are not met.
+
+```
+mwc --min 500 --max 1000 yourfile.md
+```
+
+Add `--wpm 200` to show the reading time at 200 words per minute.
+
 Code blocks are not counted, unless you add `--include-code`.
 
 ### Manually
