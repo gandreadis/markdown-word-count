@@ -262,6 +262,7 @@ foo bar
             ("- one\n\n  ~~~\n  some code\n  ~~~\n\n  two", 2, 4),
             ("1. ```bash\n   some code\n   ```\n2. one\n\ntwo", 2, 4),
             ("<pre>\nsome code\n</pre>\none", 1, 3),
+            ("<pre>\nsome code</pre> one <pre></pre>\ntwo", 2, 4),
             ("one\n\n    some code", 1, 3),
         ]:
             with self.subTest(text=text):
