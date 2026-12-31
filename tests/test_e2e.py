@@ -22,13 +22,13 @@ class TestInstalledCommand(TestCase):
         with open(os.path.join(self.folder, name), "wb") as f:
             f.write(content)
 
-    def run_command(self, *args):
+    def run_command(self, *args, stdin=None):
         # Run outside the repository, so that the installed package is used and not the local one
-        return subprocess.run([MWC] + list(args), cwd=self.folder, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+        return subprocess.run([MWC] + list(args), cwd=self.folder, input=stdin, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, encoding="utf-8", timeout=60)
 
-    def run_mwc(self, *args):
-        result = self.run_command(*args)
+    def run_mwc(self, *args, **kwargs):
+        result = self.run_command(*args, **kwargs)
         self.assertEqual(result.stderr, "")
         return result.returncode, result.stdout.splitlines()
 
@@ -39,7 +39,22 @@ class TestInstalledCommand(TestCase):
     def test_multiple_files(self):
         self.write("one.md", b"one")
         self.write("two.md", b"one two")
-        self.assertEqual(self.run_mwc("one.md", "two.md"), (0, ["Words across 2 files", "3"]))
+        self.assertEqual(self.run_mwc("one.md", "two.md"),
+                         (0, ["one.md: 1", "two.md: 2", "Words across 2 files", "3"]))
+
+    def test_folder(self):
+        for name in ("b.md", "a.MD", "notes.txt", ".hidden.md", "sub/c.mdx", ".git/d.md"):
+            path = os.path.join("docs", *name.split("/"))
+            os.makedirs(os.path.join(self.folder, os.path.dirname(path)), exist_ok=True)
+            self.write(path, b"one")
+        code, lines = self.run_mwc("docs")
+        self.assertEqual(code, 0)
+        self.assertCountEqual(lines[:-2], [os.path.join("docs", "a.MD") + ": 1", os.path.join("docs", "b.md") + ": 1",
+                                           os.path.join("docs", "sub", "c.mdx") + ": 1"])
+        self.assertEqual(lines[-2:], ["Words across 3 files", "3"])
+
+    def test_standard_input(self):
+        self.assertEqual(self.run_mwc("-", stdin="# Één\n\ntwee"), (0, ["Number of words in file -", "2"]))
 
     def test_empty_file(self):
         self.write("empty.md", b"")
@@ -71,7 +86,7 @@ class TestInstalledCommand(TestCase):
         for args, code, message in [
             ([], 2, "required: FILE"),
             (["missing.md"], 1, "missing.md could not be opened"),
-            (["folder"], 1, "folder could not be opened"),
+            (["folder"], 1, "folder has no Markdown files"),
             (["latin1.md"], 1, "latin1.md could not be read"),
         ]:
             with self.subTest(args=args):

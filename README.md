@@ -27,11 +27,17 @@ Then, you'll be able to analyze any file by passing its name (relative path) to 
 mwc yourfile.md
 ```
 
-You can also pass in multiple files or a blob if your shell supports it. This allows for checking all files in a folder, for example.
+You can also pass in multiple files or folders, to get the count of each file and the total. In folders, all `.md`, `.markdown` and `.mdx` files are counted, including those in subfolders, but not hidden ones.
 
 ```
 mwc text1.md text2.md
-mwc test/*.md
+mwc docs
+```
+
+Use `-` to read from standard input:
+
+```
+cat text1.md | mwc -
 ```
 
 Code blocks are not counted, unless you add `--include-code`.
