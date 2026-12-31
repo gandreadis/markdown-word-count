@@ -66,6 +66,23 @@ python mwc/cli.py myfile.md
 
 If this doesn't work, try `python3` instead of `python`.
 
+## 🔢 What Counts as a Word
+
+A word is any text between spaces with at least one letter or digit in it. So `well-known`, `and/or`, `don't` and `3.14` are one word each, and a lone `&` or emoji is none. There are two exceptions:
+
+- An em dash separates words: `one—two` is two words.
+- Each Chinese character and Japanese kana is a word.
+
+| Counted | Not counted |
+|---------|-------------|
+| Headings, lists, tables and quotes | Heading IDs, list numbers and task boxes |
+| Text of links, and bare URLs (one word) | Targets and titles of links, and `<https://example.com>` |
+| Inline code | Math, and code blocks (unless they are in a quote, or you add `--include-code`) |
+| Text between HTML tags or Hugo shortcodes | The tags and shortcodes themselves, and comments |
+| | Images and their alt text |
+| | Footnotes, references to them and link definitions |
+| | YAML and TOML front matter, and MDX imports |
+
 ## ⛏ Development
 
 Run this to execute all tests:
