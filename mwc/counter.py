@@ -11,8 +11,14 @@ FRONT_MATTER = re.compile(
 # Only a comment outside inline code can span multiple lines
 COMMENT = re.compile(r'<!--[^\n]*?-->|(?<!`)<!--.*?-->', re.DOTALL)
 
-# Footnote and link definitions: "[^1]: note", "[ref]: https://...", "[1] note"
-DEFINITION = re.compile(r'\[(?:\^[^\]]*\](?!\()|[^\]]+\]:|[0-9]+\](?![(\[]))')
+# Footnote and link definitions: "[^1]: note" and "[ref]: https://..."
+DEFINITION = re.compile(r'\[[^\]]+\]:')
+
+# "[1] note" or "[^1] note". Directly below a line of text, this is a reference at the start of a wrapped line.
+NOTE = re.compile(r'\[(?:\^[^\]]*\](?!\()|[0-9]+\](?![(\[]))')
+
+# The underline of a title, or a horizontal rule
+NOT_TEXT = re.compile(r'(?:=+|[-*_ ]+)$')
 
 # "# Title" or a title underlined with "===" or "---"
 HEADING = re.compile(
@@ -136,7 +142,9 @@ def _remove_code_and_definitions(text, include_code, quote_depth=0):
                 kept.append(line)
             continue
 
-        if not quote_depth and (DEFINITION.match(content) or (not in_paragraph and MDX_IMPORT.match(content))):
+        if not quote_depth and (
+                DEFINITION.match(content) or not in_paragraph and MDX_IMPORT.match(content)
+                or NOTE.match(content) and (not in_paragraph or NOT_TEXT.match(kept[-1].strip()))):
             in_definition = True
             in_paragraph = False
             continue
