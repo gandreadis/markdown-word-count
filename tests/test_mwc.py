@@ -296,7 +296,30 @@ foo bar
         self.assert_counts([("# One {#one} two {three}", 3)])
 
     def test_punctuation_between_spaces(self):
-        self.assert_counts([("one — two & three … 🎉", 4)])
+        self.assert_counts([("one — two & three … 🎉 → four", 4)])
+
+    def test_joined_words(self):
+        self.assert_counts([
+            ("one—two well-known and/or 2010–2015", 5),
+            ("one&nbsp;two AT&amp;T &lt;br&gt; &mdash;", 4),
+        ])
+
+    def test_chinese_and_japanese(self):
+        self.assert_counts([
+            ("这是一个测试，很好。", 8),
+            ("Python语言 テスト", 6),
+            ("公式$x$是", 3),
+            ("한국어 문장", 2),
+        ])
+
+    def test_link_target(self):
+        self.assert_counts([
+            ("[one](https://example.com/中文—a) two", 2),
+            ("[2024](https://example.com) and [](https://example.com)", 2),
+        ])
+
+    def test_footnote_reference(self):
+        self.assert_counts([("one[^1] two [^note] three [2]", 3), ("match `[^abc]`", 2)])
 
     def test_task_list(self):
         self.assert_counts([("- [ ] do it\n- [x] done it\n1. [X] three", 5)])

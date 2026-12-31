@@ -1,5 +1,5 @@
 import re
-import unicodedata
+from html import unescape
 
 # YAML metadata at the very start of the file
 FRONT_MATTER = re.compile(
@@ -26,7 +26,8 @@ TASK_BOX = re.compile(r'^([ >]*(?:[-*+]|[0-9]+[.)])[ ]+)\[[ xX]\](?=\s)', re.MUL
 # "1.", "1.2." or "#." at the start of a line, possibly inside a heading, quote, list or emphasis
 ENUMERATION = re.compile(r'^[ >#*+\-_~`|]*(?:(?:[0-9]+\.)+|#\.)(?=[\s*_~`|]|$)', re.MULTILINE)
 
-LINK_TITLE = re.compile(r'(\]\([^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\s+(?:"[^"]*"|\'[^\']*\')\s*\)')
+# The "(url)" or "(url "title")" of a link
+LINK_TARGET = re.compile(r'(?<=\])\([^\s()]*(?:\([^\s()]*\)[^\s()]*)*(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
 
 # Linked images in reference style: "[![alt][image]][link]"
 REFERENCE_BADGE = re.compile(r'\[!\[[^\]]*\]\[[^\]]*\]\](?:\[[^\]]*\]|\([^)]*\))')
@@ -39,6 +40,10 @@ HTML_TAG = re.compile(
     r'|<[^<>\s]+>'
     r'|<[/?]?[A-Za-z][\w:.-]*(?:\s+[\w:@.-]+)*(?:\s*=(?:"[^"]*"|\'[^\']*\'|[^"\'<>])*|\s*[/?]?)>',
     re.DOTALL)
+
+# Chinese characters and Japanese kana, which are written without spaces, so each counts as a word
+CJK = re.compile(r'[\u3005-\u3007\u3041-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f'
+                 r'\U00020000-\U0003ffff]')
 
 
 def _raw_block_end(line):
@@ -123,8 +128,8 @@ def _remove_code_and_definitions(text, include_code):
     return '\n'.join(kept)
 
 
-def _is_punctuation(word):
-    return all(unicodedata.category(char).startswith('P') for char in word)
+def _is_word(text):
+    return any(char.isalnum() for char in text)
 
 
 def count_words_in_markdown(markdown, include_code=False):
@@ -142,12 +147,14 @@ def count_words_in_markdown(markdown, include_code=False):
     # Images
     text = re.sub(r'!\[[^\]]*\]\([^)]*\)', '', text)
     text = REFERENCE_BADGE.sub('', text)
-    text = LINK_TITLE.sub(r'\1)', text)
+    # Footnote references, but not links with a number as their text or regular expressions such as `[^/]`
+    text = re.sub(r'(?<!`)\[(?:\^[^\[\]\s]+|[0-9]+)\](?!\()', '', text)
+    text = LINK_TARGET.sub('', text)
     # HTML tags, which can span multiple lines but not multiple paragraphs
     text = '\n\n'.join(HTML_TAG.sub('', paragraph) for paragraph in re.split(r'\n\n+', text))
-    # Special characters
-    text = re.sub(r'[#*`~\-–^=<>+|/:]', '', text)
-    # Footnote references
-    text = re.sub(r'\[[0-9]*\]', '', text)
+    # Entities, such as "&nbsp;"
+    text = unescape(text)
+    text = text.replace('—', ' ')
+    text = CJK.sub(r' \g<0> ', text)
 
-    return sum(not _is_punctuation(word) for word in text.split())
+    return sum(_is_word(word) for word in text.split())
