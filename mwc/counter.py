@@ -1,15 +1,19 @@
 import re
 from html import unescape
 
-# YAML metadata at the very start of the file
+# YAML or TOML metadata at the very start of the file
 FRONT_MATTER = re.compile(
-    r'\A---[ ]*\n(?=[\w"\'])(?:(?:[\w"\'][^:\n]*:(?:[ ].*)?|[ #}\]-].*|)\n)*?(?:---|\.\.\.)[ ]*(?:\n|\Z)')
+    r'\A---[ ]*\n(?=[\w"\'])(?:(?:[\w"\'][^:\n]*:(?:[ ].*)?|[ #}\]-].*|)\n)*?(?:---|\.\.\.)[ ]*(?:\n|\Z)'
+    r'|\A\+\+\+[ ]*\n(?:.*\n)*?\+\+\+[ ]*(?:\n|\Z)')
 
 # Only a comment outside inline code can span multiple lines
 COMMENT = re.compile(r'<!--[^\n]*?-->|(?<!`)<!--.*?-->', re.DOTALL)
 
 # Footnote and link definitions: "[^1]: note", "[ref]: https://...", "[1] note"
 DEFINITION = re.compile(r'\[(?:\^[^\]]*\](?!\()|[^\]]+\]:|[0-9]+\](?![(\[]))')
+
+# "import Chart from './chart.js'" in MDX
+MDX_IMPORT = re.compile(r'import (?:.* from )?(["\'])[^"\']+\1;?$')
 
 LIST_MARKER = re.compile(r'(?:[-*+]|[0-9]{1,9}[.)]|#\.)(?:[ ]+|$)')
 FENCE = re.compile(r'(`{3,})[^`]*$|(~{3,})')
@@ -21,16 +25,22 @@ MATH = re.compile(
     r'^[ >*+-]*\$\$(?!\$)(?:(?!\n\n).)+?\$\$'
     r'|(?<![\\$])\$\$?(?![\s$)])[^$`\n]*(?<![\s\\])\$\$?(?![0-9A-Za-z_${])', re.DOTALL | re.MULTILINE)
 
+# Hugo shortcodes, such as "{{< figure src="a.png" >}}" or "{{% note %}}"
+SHORTCODE = re.compile(r'{{[<%][^{}]*[%>]}}')
+
+# The "[!NOTE]" of an alert
+ALERT = re.compile(r'^([ >]*>[ ]*)\[![\w-]+\]', re.MULTILINE)
+
 TASK_BOX = re.compile(r'^([ >]*(?:[-*+]|[0-9]+[.)])[ ]+)\[[ xX]\](?=\s)', re.MULTILINE)
 
-# "1.", "1.2." or "#." at the start of a line, possibly inside a heading, quote, list or emphasis
-ENUMERATION = re.compile(r'^[ >#*+\-_~`|]*(?:(?:[0-9]+\.)+|#\.)(?=[\s*_~`|]|$)', re.MULTILINE)
+# "1.", "1.2.", "1)" or "#." at the start of a line, possibly inside a heading, quote, list or emphasis
+ENUMERATION = re.compile(r'^[ >#*+\-_~`|]*(?:(?:[0-9]+\.)+|[0-9]+\)|#\.)(?=[\s*_~`|]|$)', re.MULTILINE)
 
-# The "(url)" or "(url "title")" of a link
-LINK_TARGET = re.compile(r'(?<=\])\([^\s()]*(?:\([^\s()]*\)[^\s()]*)*(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
+IMAGE = re.compile(r'!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])')
 
-# Linked images in reference style: "[![alt][image]][link]"
-REFERENCE_BADGE = re.compile(r'\[!\[[^\]]*\]\[[^\]]*\]\](?:\[[^\]]*\]|\([^)]*\))')
+# The "(url)", "(url "title")" or "[reference]" of a link
+LINK_TARGET = re.compile(
+    r'(?<=\])(?:\([^\s()]*(?:\([^\s()]*\)[^\s()]*)*(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)|\[[^\[\]]*\])')
 
 # A tag needs a name and attributes, so that the "<" in "a < b" is not seen as the start of one.
 # Anything between angle brackets without spaces counts as well, such as <https://example.com>.
@@ -105,7 +115,7 @@ def _remove_code_and_definitions(text, include_code):
                 kept.append(line)
             continue
 
-        if DEFINITION.match(content):
+        if DEFINITION.match(content) or (not in_paragraph and MDX_IMPORT.match(content)):
             in_definition = True
             in_paragraph = False
             continue
@@ -144,9 +154,9 @@ def count_words_in_markdown(markdown, include_code=False):
     text = re.sub(r'{#[^}\n]*}', '', text)
     text = TASK_BOX.sub(r'\1', text)
     text = ENUMERATION.sub('', text)
-    # Images
-    text = re.sub(r'!\[[^\]]*\]\([^)]*\)', '', text)
-    text = REFERENCE_BADGE.sub('', text)
+    text = ALERT.sub(r'\1', text)
+    text = SHORTCODE.sub('', text)
+    text = IMAGE.sub('', text)
     # Footnote references, but not links with a number as their text or regular expressions such as `[^/]`
     text = re.sub(r'(?<!`)\[(?:\^[^\[\]\s]+|[0-9]+)\](?!\()', '', text)
     text = LINK_TARGET.sub('', text)

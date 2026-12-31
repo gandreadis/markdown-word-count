@@ -316,6 +316,8 @@ foo bar
         self.assert_counts([
             ("[one](https://example.com/中文—a) two", 2),
             ("[2024](https://example.com) and [](https://example.com)", 2),
+            ("[one][some reference] two", 2),
+            ("The `][` thing\n\nand a [link](x)", 5),
         ])
 
     def test_footnote_reference(self):
@@ -332,6 +334,7 @@ foo bar
             ("It was 2024. Then more", 5),
             ("1. one\n2. two\n\n## 1.2. three\n\n> 3. four\n\n**4.** five", 5),
             ("pi is 3.14", 3),
+            ("1) one\n2) two", 2),
         ])
 
     def test_front_matter(self):
@@ -339,6 +342,28 @@ foo bar
             ("---\ntitle: Some title\ntags:\n  - a\n\ndate: 2024\n---\none two", 2),
             ("---\n\nNote: one\n\n---\ntwo", 3),
             ("---\nNote: one\nplain text\n---\ntwo", 5),
+        ])
+
+    def test_toml_front_matter(self):
+        self.assert_counts([("+++\ntitle = \"Some title\"\n\n[params]\n+++\none two", 2)])
+
+    def test_reference_image(self):
+        self.assert_counts([("![some text][image] one ![some text][]", 1)])
+
+    def test_alert(self):
+        self.assert_counts([("> [!NOTE]\n> one two\n\n> [!tip] three", 3)])
+
+    def test_shortcode(self):
+        self.assert_counts([
+            ('{{< figure src="a.png"\n    title="Some title" >}}\n\none', 1),
+            ("{{% note %}}\none two\n{{% /note %}}", 2),
+        ])
+
+    def test_mdx_import(self):
+        self.assert_counts([
+            ("import './style.css'\nimport Chart, { Bar } from \"./chart.js\";\n\none", 1),
+            ("They\nimport tea from 'China'", 5),
+            ("import tea from 'China' today", 5),
         ])
 
     def test_byte_order_mark(self):
