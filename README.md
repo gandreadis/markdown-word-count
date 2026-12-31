@@ -76,7 +76,7 @@ A word is any text between spaces with at least one letter or digit in it. So `w
 | Counted | Not counted |
 |---------|-------------|
 | Headings, lists, tables and quotes | Heading IDs, list numbers and task boxes |
-| Text of links, and bare URLs (one word) | Targets and titles of links, and `<https://example.com>` |
+| Text of links, and bare URLs (one word) | Targets, labels and titles of links, and `<https://example.com>` |
 | Inline code | Math, and code blocks (unless you add `--include-code`) |
 | Text between HTML tags or Hugo shortcodes | The tags and shortcodes themselves, and comments |
 | | Images and their alt text |
