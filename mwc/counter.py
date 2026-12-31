@@ -161,6 +161,13 @@ def _strip_punctuation(word):
     return word.strip(''.join(char for char in word if category(char)[0] in 'PS'))
 
 
+def _complete_image_shortcuts(text):
+    """Turn "![logo]" into "![logo][]" if "[logo]: logo.png" is in the text. If not, it can be code ("vec![1, 2]")."""
+    references = {name.lower() for name in re.findall(r'^[ >]*\[([^\[\]\n]+)\]:', text, re.MULTILINE)}
+    return re.sub(r'!\[([^\[\]\n]+)\](?![(\[])',
+                  lambda image: image.group() + ('[]' if image.group(1).lower() in references else ''), text)
+
+
 def _remove_blocks(markdown, include_code):
     """Remove everything that needs to be recognized before the text can be split into sections."""
     # Byte order mark, line endings and tabs
@@ -168,6 +175,7 @@ def _remove_blocks(markdown, include_code):
 
     text = FRONT_MATTER.sub('', text)
     text = COMMENT.sub('', text)
+    text = _complete_image_shortcuts(text)
     text = _remove_code_and_definitions(text, include_code)
     text = CODE_OR_MATH.sub(r'\1', text)
     text = MATH.sub('', text)

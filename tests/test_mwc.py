@@ -352,7 +352,12 @@ foo bar
         self.assert_counts([("+++\ntitle = \"Some title\"\n\n[params]\n+++\none two", 2)])
 
     def test_reference_image(self):
-        self.assert_counts([("![some text][image] one ![some text][]", 1)])
+        self.assert_counts([
+            ("![some text][image] one ![some text][]", 1),
+            ("![Some logo] one [![some logo]](url)\n\n[some logo]: logo.png", 1),
+            ("![logo]\n    one two\n\n[logo]: logo.png", 2),
+            ("Use `vec![1, 2]` or `![` and `]`", 5),
+        ])
 
     def test_alert(self):
         self.assert_counts([("> [!NOTE]\n> one two\n\n> [!tip] three", 3)])
