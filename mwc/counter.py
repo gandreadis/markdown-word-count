@@ -21,6 +21,9 @@ HEADING = re.compile(
 # "import Chart from './chart.js'" in MDX
 MDX_IMPORT = re.compile(r'import (?:.* from )?(["\'])[^"\']+\1;?$')
 
+# Consecutive lines starting with ">". The first one can come after a list marker.
+QUOTE = re.compile(r'^( *(?:(?:[-*+]|[0-9]{1,9}[.)]) +)*)>.*(?:\n *>.*)*', re.MULTILINE)
+
 LIST_MARKER = re.compile(r'(?:[-*+]|[0-9]{1,9}[.)]|#\.)(?:[ ]+|$)')
 FENCE = re.compile(r'(`{3,})[^`]*$|(~{3,})')
 RAW_HTML = re.compile(r'<(script|style|pre)\b', re.IGNORECASE)
@@ -81,8 +84,11 @@ def _raw_block_end(line):
     return None
 
 
-def _remove_code_and_definitions(text, include_code):
-    """Remove code blocks (unless included), footnotes and link definitions, but keep indented text in lists."""
+def _remove_code_and_definitions(text, include_code, quote_depth=0):
+    """Remove code blocks (unless included), footnotes and link definitions, but keep indented text in lists.
+
+    In quotes, only code blocks are removed, as a quoted line can start with a reference such as "[1]".
+    """
     kept = []
     list_offsets = []  # Columns at which the text of the enclosing list items starts
     raw_block_end = None
@@ -130,7 +136,7 @@ def _remove_code_and_definitions(text, include_code):
                 kept.append(line)
             continue
 
-        if DEFINITION.match(content) or (not in_paragraph and MDX_IMPORT.match(content)):
+        if not quote_depth and (DEFINITION.match(content) or (not in_paragraph and MDX_IMPORT.match(content))):
             in_definition = True
             in_paragraph = False
             continue
@@ -150,7 +156,15 @@ def _remove_code_and_definitions(text, include_code):
         in_paragraph = not re.match(r'#{1,6}[ ]', content)
         kept.append(line)
 
-    return '\n'.join(kept)
+    def clean_quote(quote):
+        prefix = quote.group(1)
+        quoted = re.sub(r'^ *> ?', '', quote.group()[len(prefix):], flags=re.MULTILINE)
+        quoted = _remove_code_and_definitions(quoted, include_code, quote_depth + 1)
+        return prefix + '> ' + quoted.replace('\n', '\n> ')
+
+    text = '\n'.join(kept)
+    # The depth is limited because of Python's recursion limit
+    return QUOTE.sub(clean_quote, text) if quote_depth < 20 else text
 
 
 def _is_word(text):
