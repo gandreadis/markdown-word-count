@@ -272,3 +272,29 @@ foo bar
 
     def test_text_after_header_id(self):
         self.assert_counts([("# One {#one} two {three}", 3)])
+
+    def test_punctuation_between_spaces(self):
+        self.assert_counts([("one — two & three … 🎉", 4)])
+
+    def test_task_list(self):
+        self.assert_counts([("- [ ] do it\n- [x] done it\n1. [X] three", 5)])
+
+    def test_link_title(self):
+        self.assert_counts([("[one](https://example.com \"some title\") two [three](a_(b) 'title')", 3)])
+
+    def test_numbers_with_periods(self):
+        self.assert_counts([
+            ("It was 2024. Then more", 5),
+            ("1. one\n2. two\n\n## 1.2. three\n\n> 3. four\n\n**4.** five", 5),
+            ("pi is 3.14", 3),
+        ])
+
+    def test_front_matter(self):
+        self.assert_counts([
+            ("---\ntitle: Some title\ntags:\n  - a\n\ndate: 2024\n---\none two", 2),
+            ("---\n\nNote: one\n\n---\ntwo", 3),
+            ("---\nNote: one\nplain text\n---\ntwo", 5),
+        ])
+
+    def test_byte_order_mark(self):
+        self.assert_counts([("\ufeff# One", 1)])

@@ -1,4 +1,9 @@
 import re
+import unicodedata
+
+# YAML metadata at the very start of the file
+FRONT_MATTER = re.compile(
+    r'\A---[ ]*\n(?=[\w"\'])(?:(?:[\w"\'][^:\n]*:(?:[ ].*)?|[ #}\]-].*|)\n)*?(?:---|\.\.\.)[ ]*(?:\n|\Z)')
 
 # Only a comment outside inline code can span multiple lines
 COMMENT = re.compile(r'<!--[^\n]*?-->|(?<!`)<!--.*?-->', re.DOTALL)
@@ -9,6 +14,13 @@ DEFINITION = re.compile(r'\[(?:\^[^\]]*\](?!\()|[^\]]+\]:|[0-9]+\](?![(\[]))')
 LIST_MARKER = re.compile(r'(?:[-*+]|[0-9]{1,9}[.)]|#\.)(?:[ ]+|$)')
 FENCE = re.compile(r'(`{3,})[^`]*$|(~{3,})')
 RAW_HTML = re.compile(r'<(script|style|pre)\b', re.IGNORECASE)
+
+TASK_BOX = re.compile(r'^([ >]*(?:[-*+]|[0-9]+[.)])[ ]+)\[[ xX]\](?=\s)', re.MULTILINE)
+
+# "1.", "1.2." or "#." at the start of a line, possibly inside a heading, quote, list or emphasis
+ENUMERATION = re.compile(r'^[ >#*+\-_~`|]*(?:(?:[0-9]+\.)+|#\.)(?=[\s*_~`|]|$)', re.MULTILINE)
+
+LINK_TITLE = re.compile(r'(\]\([^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\s+(?:"[^"]*"|\'[^\']*\')\s*\)')
 
 # Linked images in reference style: "[![alt][image]][link]"
 REFERENCE_BADGE = re.compile(r'\[!\[[^\]]*\]\[[^\]]*\]\](?:\[[^\]]*\]|\([^)]*\))')
@@ -104,24 +116,30 @@ def _remove_code_and_definitions(text):
     return '\n'.join(kept)
 
 
-def count_words_in_markdown(markdown):
-    # Line endings and tabs
-    text = markdown.replace('\r\n', '\n').expandtabs(4)
+def _is_punctuation(word):
+    return all(unicodedata.category(char).startswith('P') for char in word)
 
+
+def count_words_in_markdown(markdown):
+    # Byte order mark, line endings and tabs
+    text = markdown.lstrip('\ufeff').replace('\r\n', '\n').expandtabs(4)
+
+    text = FRONT_MATTER.sub('', text)
     text = COMMENT.sub('', text)
     text = _remove_code_and_definitions(text)
     # Custom header IDs
     text = re.sub(r'{#[^}\n]*}', '', text)
+    text = TASK_BOX.sub(r'\1', text)
+    text = ENUMERATION.sub('', text)
     # Images
     text = re.sub(r'!\[[^\]]*\]\([^)]*\)', '', text)
     text = REFERENCE_BADGE.sub('', text)
+    text = LINK_TITLE.sub(r'\1)', text)
     # HTML tags, which can span multiple lines but not multiple paragraphs
     text = '\n\n'.join(HTML_TAG.sub('', paragraph) for paragraph in re.split(r'\n\n+', text))
     # Special characters
     text = re.sub(r'[#*`~\-–^=<>+|/:]', '', text)
     # Footnote references
     text = re.sub(r'\[[0-9]*\]', '', text)
-    # Enumerations
-    text = re.sub(r'[0-9#]*\.', '', text)
 
-    return len(text.split())
+    return sum(not _is_punctuation(word) for word in text.split())
