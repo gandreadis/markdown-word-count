@@ -7,7 +7,7 @@ import textwrap
 from unittest import TestCase
 
 from mwc.counter import count_words_in_markdown
-from mwc.cli import main
+from mwc.cli import get_count, main
 
 try:
     # Python 3.4+ should use builtin unittest.mock not mock package
@@ -27,6 +27,7 @@ class TestMWC(TestCase):
             # The return value of main() becomes the exit code of the installed `mwc` command
             self.assertIsNone(main())
         self.assertEqual(stdout.getvalue().splitlines()[-1], "5")
+        self.assertEqual(get_count(["test.md"]), 5)
         os.remove("test.md")
 
     def test_multiple_markdown_files(self):
@@ -48,35 +49,33 @@ class TestMWC(TestCase):
     def test_file_does_not_exist(self):
         # Test if program works when file or folder doesn't exist
         testargs = ["mwc.cli", "something.md"]
-        with patch.object(sys, 'argv', testargs), patch('sys.stdout', new_callable=io.StringIO) as stdout:
-            with self.assertRaises(SystemExit) as error:
-                main()
-        self.assertEqual(error.exception.code, 1)
-        self.assertIn("something.md", stdout.getvalue())
+        with patch.object(sys, 'argv', testargs), self.assertRaises(SystemExit) as error:
+            main()
+        self.assertIn("something.md", error.exception.code)
 
     def test_file_is_not_utf8(self):
         with open("latin1.md", "wb") as f:
             f.write("café".encode("latin-1"))
         testargs = ["mwc.cli", "latin1.md"]
-        with patch.object(sys, 'argv', testargs), patch('sys.stdout', new_callable=io.StringIO) as stdout:
-            with self.assertRaises(SystemExit) as error:
-                main()
-        self.assertEqual(error.exception.code, 1)
-        self.assertIn("latin1.md", stdout.getvalue())
+        with patch.object(sys, 'argv', testargs), self.assertRaises(SystemExit) as error:
+            main()
+        self.assertIn("latin1.md", error.exception.code)
         os.remove("latin1.md")
 
     def test_help(self):
         for flag in ("-h", "--help"):
             with patch.object(sys, 'argv', ["mwc.cli", flag]), \
-                    patch('sys.stdout', new_callable=io.StringIO) as stdout:
-                self.assertIsNone(main())
-            self.assertIn("Usage: mwc", stdout.getvalue())
+                    patch('sys.stdout', new_callable=io.StringIO) as stdout, \
+                    self.assertRaises(SystemExit) as error:
+                main()
+            self.assertEqual(error.exception.code, 0)
+            self.assertIn("usage: mwc", stdout.getvalue())
 
     def test_no_arguments(self):
-        with patch.object(sys, 'argv', ["mwc.cli"]), patch('sys.stdout', new_callable=io.StringIO):
+        with patch.object(sys, 'argv', ["mwc.cli"]), patch('sys.stderr', new_callable=io.StringIO):
             with self.assertRaises(SystemExit) as error:
                 main()
-        self.assertEqual(error.exception.code, 1)
+        self.assertEqual(error.exception.code, 2)
 
     def test_simple_text(self):
         text = textwrap.dedent("""
