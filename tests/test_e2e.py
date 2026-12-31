@@ -23,9 +23,9 @@ class TestInstalledCommand(TestCase):
         with open(os.path.join(self.folder, name), "wb") as f:
             f.write(content)
 
-    def run_command(self, *args, stdin=None):
+    def run_command(self, *args, stdin=None, env=None):
         # Run outside the repository, so that the installed package is used and not the local one
-        return subprocess.run([MWC] + list(args), cwd=self.folder, input=stdin, stdout=subprocess.PIPE,
+        return subprocess.run([MWC] + list(args), cwd=self.folder, input=stdin, env=env, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, encoding="utf-8", timeout=60)
 
     def run_mwc(self, *args, **kwargs):
@@ -86,6 +86,21 @@ class TestInstalledCommand(TestCase):
         self.write("one.md", b"one two three")
         self.assertEqual(self.run_mwc("--wpm", "2", "one.md"),
                          (0, ["Reading time in minutes: 2", "Number of words in file one.md", "3"]))
+
+    def test_headings(self):
+        self.write("one.md", b"# One\n\ntwo\n\n## Three\n")
+        self.write("two.md", b"one\n")
+        self.assertEqual(self.run_mwc("--headings", "one.md", "two.md"), (0, [
+            "one.md: 3", "  One: 2", "    Three: 1", "two.md: 1", "(no heading): 1", "Words across 2 files", "4"]))
+        code, lines = self.run_mwc("--headings", "--json", "two.md")
+        self.assertEqual(json.loads("\n".join(lines))["files"][0]["headings"],
+                         [{"level": 0, "title": None, "words": 1}])
+
+    def test_unsupported_characters_in_output(self):
+        self.write("one.md", "# ⬇ One".encode("utf-8"))
+        env = {**os.environ, "PYTHONIOENCODING": "ascii"}
+        self.assertEqual(self.run_mwc("--headings", "one.md", env=env),
+                         (0, ["  ? One: 1", "Number of words in file one.md", "1"]))
 
     def test_empty_file(self):
         self.write("empty.md", b"")
