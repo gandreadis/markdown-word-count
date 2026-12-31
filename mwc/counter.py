@@ -57,11 +57,11 @@ TASK_BOX = re.compile(r'^([ >]*(?:[-*+]|[0-9]+[.)])[ ]+)\[[ xX]\](?=\s)', re.MUL
 # "1.", "1.2.", "1)" or "#." at the start of a line, possibly inside a heading, quote, list or emphasis
 ENUMERATION = re.compile(r'^[ >#*+\-_~`|]*(?:(?:[0-9]+\.)+|[0-9]+\)|#\.)(?=[\s*_~`|]|$)', re.MULTILINE)
 
-IMAGE = re.compile(r'!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])')
+IMAGE = re.compile(r'!\[[^\]]*\](?:\([^)]*\)|\[\])')
 
-# The "(url)", "(url "title")" or "[reference]" of a link
+# The "(url)", "(url "title")" or emptied label of a link
 LINK_TARGET = re.compile(
-    r'(?<=\])(?:\([^\s()]*(?:\([^\s()]*\)[^\s()]*)*(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)|\[[^\[\]]*\])')
+    r'(?<=\])(?:\([^\s()]*(?:\([^\s()]*\)[^\s()]*)*(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)|\[\])')
 
 # A tag needs a name and attributes, so that the "<" in "a < b" is not seen as the start of one.
 # Anything between angle brackets without spaces counts as well, such as <https://example.com>.
@@ -185,11 +185,19 @@ def _strip_punctuation(word):
     return word.strip(''.join(char for char in word if category(char)[0] in 'PS'))
 
 
-def _complete_image_shortcuts(text):
-    """Turn "![logo]" into "![logo][]" if "[logo]: logo.png" is in the text. If not, it can be code ("vec![1, 2]")."""
-    references = {name.lower() for name in re.findall(r'^[ >]*\[([^\[\]\n]+)\]:', text, re.MULTILINE)}
-    return re.sub(r'!\[([^\[\]\n]+)\](?![(\[])',
-                  lambda image: image.group() + ('[]' if image.group(1).lower() in references else ''), text)
+def _empty_labels(text, original):
+    """Turn "![logo]" and "[text][label]" into "![logo][]" and "[text][]" if the original has a "[logo]: url".
+
+    Without a definition, they are not an image and a link, but could be code ("vec![1, 2]") or plain text.
+    """
+    def normalize(name):
+        return ' '.join(name.lower().split())
+
+    defined = {normalize(name) for name in re.findall(r'^[ >]*\[([^\[\]\n]+)\]:', original, re.MULTILINE)}
+    text = re.sub(r'!\[([^\[\]\n]+)\](?![(\[])',
+                  lambda image: image.group() + ('[]' if normalize(image.group(1)) in defined else ''), text)
+    return re.sub(r'(?<=\])\[([^\[\]]+)\]',
+                  lambda label: '[]' if normalize(label.group(1)) in defined else label.group(), text)
 
 
 def _remove_blocks(markdown, include_code):
@@ -199,8 +207,7 @@ def _remove_blocks(markdown, include_code):
 
     text = FRONT_MATTER.sub('', text)
     text = COMMENT.sub('', text)
-    text = _complete_image_shortcuts(text)
-    text = _remove_code_and_definitions(text, include_code)
+    text = _empty_labels(_remove_code_and_definitions(text, include_code), text)
     text = CODE_OR_MATH.sub(r'\1', text)
     text = MATH.sub('', text)
     text = SHORTCODE.sub('', text)
@@ -250,7 +257,7 @@ def count_words_by_heading(markdown, include_code=False):
     for heading, start, end in zip(headings, starts, starts[1:]):
         marker, title, underlined_title, underline = heading.groups()
         level = len(marker) if marker else 1 if underline.startswith('=') else 2
-        # Without the "#" signs that can close a heading
-        title = re.sub(r'(?:^| )#+ *$', '', title or underlined_title or '').strip()
+        # Without emptied labels (but not the end of "int[][]"), and the "#" signs that can close a heading
+        title = re.sub(r'(?<=[^\[]\])\[\]|(?:^| )#+ *$', '', title or underlined_title or '').strip()
         sections.append((level, title, len(_split_words(text[start:end]))))
     return sections

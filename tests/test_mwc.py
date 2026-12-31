@@ -300,7 +300,8 @@ foo bar
             ("[my link][ref] and more words", 5),
             ("[note]\nnext line here", 4),
             ("one\n\n[ref]: https://example.com\n[^1]: a note\n    with more text\n\ntwo", 2),
-            ("[![build status][badge]][link]\n\none", 1),
+            ("[![build status][badge]][link]\n\none\n\n[badge]: a.png\n[link]: url", 1),
+            ("[#12][Thanks to someone] for this", 5),
             ("as shown by\n[12] that models work\n[^1] and more\n[^1]: a note\n[2] another", 8),
             ("References\n---\n[1] a note\n[2] another\n\n***\n[3] another", 1),
             ("[Name]: one two\nthree\n[a, b]: four or five", 9),
@@ -331,7 +332,8 @@ foo bar
         self.assert_counts([
             ("[one](https://example.com/中文—a) two", 2),
             ("[2024](https://example.com) and [](https://example.com)", 2),
-            ("[one][some reference] two", 2),
+            ("[one][some reference] two [three][Some\nreference]\n\n\t[some reference]: url", 3),
+            ("[one][some words] two", 3),
             ("The `][` thing\n\nand a [link](x)", 5),
         ])
 
@@ -364,7 +366,7 @@ foo bar
 
     def test_reference_image(self):
         self.assert_counts([
-            ("![some text][image] one ![some text][]", 1),
+            ("![some text][image] one ![some text][]\n\n[image]: a.png", 1),
             ("![Some logo] one [![some logo]](url)\n\n[some logo]: logo.png", 1),
             ("![logo]\n    one two\n\n[logo]: logo.png", 2),
             ("Use `vec![1, 2]` or `![` and `]`", 5),
@@ -396,6 +398,8 @@ foo bar
             ("one\n```\n# two\n```\n---", [(0, None, 1)]),
             ("<div>\none\n</div>\n---\n---", [(0, None, 1)]),
             ("{{< note\n# one >}}\ntwo", [(0, None, 1)]),
+            ("# [1.0][v1]\n## f(int[][] a[, b][, c])\n\n[v1]: url",
+             [(1, "[1.0]", 1), (2, "f(int[][] a[, b][, c])", 4)]),
         ]:
             with self.subTest(text=text):
                 self.assertEqual(count_words_by_heading(text), sections)
@@ -404,6 +408,7 @@ foo bar
     def test_count_each_word(self):
         self.assertEqual(count_each_word("Well-known, **well-known** _don't_ [Don't](url) & 中文中"),
                          {"well-known": 2, "don't": 2, "中": 2, "文": 1})
+        self.assertEqual(count_each_word("a[i][j].b c[0][1].d"), {"a[i][j].b": 1, "c.d": 1})
         self.assertEqual(count_each_word("(हिन्दी)"), {"हिन्दी": 1})
 
     def test_byte_order_mark(self):

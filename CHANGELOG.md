@@ -8,12 +8,12 @@ No longer counted:
 - Code blocks. Lines with little indentation used to count. Use `--include-code` to count all code.
 - Math, as in `$x + y$` and `$$...$$`
 - Emoji and other symbols standing on their own
-- Named footnote references, alt text of images in reference style, list numbers such as `1)`, `[!NOTE]` markers, TOML front matter, Hugo shortcodes and MDX imports
+- Named footnote references, the label in `[text][some label]`, alt text of images in reference style, list numbers such as `1)`, `[!NOTE]` markers, TOML front matter, Hugo shortcodes and MDX imports
 
 Counted differently:
 - Words joined by an em dash or an entity such as `&nbsp;` are separate words.
 - Each Chinese character and Japanese kana is a word.
-- Text that only looks like a footnote or link definition is no longer dropped, such as a wrapped line that starts with `[12]`, or `[Name]: some words`.
+- Text that only looks like a footnote or link definition is no longer dropped, such as a wrapped line that starts with `[12]`, or `[Name]: some words`. Issue references such as `[#123]` count as well.
 
 Command line:
 - Folders and standard input (`-`) are accepted.
