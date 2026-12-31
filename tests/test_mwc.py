@@ -6,7 +6,7 @@ import shutil
 import textwrap
 from unittest import TestCase
 
-from mwc.counter import count_words_by_heading, count_words_in_markdown
+from mwc.counter import count_each_word, count_words_by_heading, count_words_in_markdown
 from mwc.cli import get_count, main
 
 try:
@@ -379,6 +379,11 @@ foo bar
             with self.subTest(text=text):
                 self.assertEqual(count_words_by_heading(text), sections)
         self.assertEqual(count_words_by_heading("# One\n```\n# two\n```", include_code=True), [(1, "One", 2)])
+
+    def test_count_each_word(self):
+        self.assertEqual(count_each_word("Well-known, **well-known** _don't_ [Don't](url) & 中文中"),
+                         {"well-known": 2, "don't": 2, "中": 2, "文": 1})
+        self.assertEqual(count_each_word("(हिन्दी)"), {"हिन्दी": 1})
 
     def test_byte_order_mark(self):
         self.assert_counts([("\ufeff# One", 1)])

@@ -102,6 +102,14 @@ class TestInstalledCommand(TestCase):
         self.assertEqual(self.run_mwc("--headings", "one.md", env=env),
                          (0, ["  ? One: 1", "Number of words in file one.md", "1"]))
 
+    def test_top(self):
+        self.write("one.md", b"One two, *two* three")
+        self.write("two.md", b"three (two) 'three' three")
+        self.assertEqual(self.run_mwc("--top", "2", "one.md", "two.md"), (0, [
+            "one.md: 4", "two.md: 4", "Most used words:", "  three: 4", "  two: 3", "Words across 2 files", "8"]))
+        code, lines = self.run_mwc("--json", "--top", "1", "two.md")
+        self.assertEqual(json.loads("\n".join(lines))["top"], [{"word": "three", "count": 3}])
+
     def test_empty_file(self):
         self.write("empty.md", b"")
         self.assertEqual(self.run_mwc("empty.md"), (0, ["Number of words in file empty.md", "0"]))
