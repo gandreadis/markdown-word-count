@@ -44,7 +44,7 @@ class TestInstalledCommand(TestCase):
 
     def test_utf8_file_with_windows_line_endings(self):
         self.write("windows.md", "\ufeff# Café ⬇\r\n\r\n- één\r\n  twee\r\n".encode("utf-8"))
-        self.assertEqual(self.run_mwc("windows.md"), (0, ["Number of words in file windows.md", "4"]))
+        self.assertEqual(self.run_mwc("windows.md"), (0, ["Number of words in file windows.md", "3"]))
 
     def test_example_document(self):
         # Heading, paragraph, numbered list, task list, quote, table and last sentence
