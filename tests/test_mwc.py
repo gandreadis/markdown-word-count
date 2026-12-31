@@ -264,6 +264,13 @@ foo bar
             ("<pre>\nsome code\n</pre>\none", 1, 3),
             ("<pre>\nsome code</pre> one <pre></pre>\ntwo", 2, 4),
             ("one\n\n    some code", 1, 3),
+            ("> one\n> ```\n> # some code\n> ```\n> two\n\nthree", 3, 5),
+            ("> one\n>\n>     some code\n>\n> - two\n>\n>   three", 3, 5),
+            (">> ```\n>> some code\n> one\n\ntwo", 2, 4),
+            ("- > ```\n  > some code\n  > ```\n  > one\n\n  two", 2, 4),
+            ("<pre>\n> ```\n> </pre>\none", 1, 1),
+            (">" * 1000 + " one", 1, 1),
+            ("> one two\n> [12] three\n\n> [Name]: four", 5, 5),
         ]:
             with self.subTest(text=text):
                 self.assertEqual(count_words_in_markdown(text), count)

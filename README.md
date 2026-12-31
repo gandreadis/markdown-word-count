@@ -77,10 +77,10 @@ A word is any text between spaces with at least one letter or digit in it. So `w
 |---------|-------------|
 | Headings, lists, tables and quotes | Heading IDs, list numbers and task boxes |
 | Text of links, and bare URLs (one word) | Targets and titles of links, and `<https://example.com>` |
-| Inline code | Math, and code blocks (unless they are in a quote, or you add `--include-code`) |
+| Inline code | Math, and code blocks (unless you add `--include-code`) |
 | Text between HTML tags or Hugo shortcodes | The tags and shortcodes themselves, and comments |
 | | Images and their alt text |
-| | Footnotes, references to them and link definitions |
+| | Footnotes and link definitions (unless they are in a quote), and references to them |
 | | YAML and TOML front matter, and MDX imports |
 
 ## ⛏ Development
