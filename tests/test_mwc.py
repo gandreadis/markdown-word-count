@@ -72,6 +72,12 @@ class TestMWC(TestCase):
                 self.assertIsNone(main())
             self.assertIn("Usage: mwc", stdout.getvalue())
 
+    def test_no_arguments(self):
+        with patch.object(sys, 'argv', ["mwc.cli"]), patch('sys.stdout', new_callable=io.StringIO):
+            with self.assertRaises(SystemExit) as error:
+                main()
+        self.assertEqual(error.exception.code, 1)
+
     def test_simple_text(self):
         text = textwrap.dedent("""
 test a b    c
@@ -256,6 +262,7 @@ foo bar
             ("```\nif x\n    return y\n```\none", 3),
             ("- one\n\n  ```\n  some code\n  ```\n\n  two", 2),
             ("<style>\n  a { color: red }\n</style>\none", 1),
+            ("$$\n  a = b\n$$\n\n  one two", 4),
         ])
 
     def test_blank_line_with_spaces(self):
@@ -298,3 +305,13 @@ foo bar
 
     def test_byte_order_mark(self):
         self.assert_counts([("\ufeff# One", 1)])
+
+    def test_empty_text(self):
+        self.assert_counts([("", 0), ("\n  \n", 0)])
+
+    def test_tabs_and_windows_line_endings(self):
+        self.assert_counts([
+            ("- one\n\t- two\n\n\tthree\n", 3),
+            ("one\n\n\tindented code\n", 1),
+            ("one\r\n\r\n    indented code\r\n\r\ntwo\r\n", 2),
+        ])
