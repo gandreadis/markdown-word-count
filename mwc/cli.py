@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 import argparse
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -41,13 +42,23 @@ def get_count(files, include_code=False):
     return sum(count_words_in_markdown(read_file(file), include_code) for file in files)
 
 
+def positive_int(text):
+    number = int(text)
+    if number < 1:
+        raise argparse.ArgumentTypeError('must be at least 1')
+    return number
+
+
 def print_details(report):
     files = report['files']
+    if len(files) > 1:
+        for file in files:
+            print(f"{file['file']}: {file['words']}")
+    if 'minutes' in report:
+        print(f"Reading time in minutes: {report['minutes']}")
     if len(files) == 1:
         print(f"Number of words in file {files[0]['file']}")
     else:
-        for file in files:
-            print(f"{file['file']}: {file['words']}")
         print(f"Words across {len(files)} files")
 
 
@@ -59,19 +70,30 @@ def main():
     output = parser.add_mutually_exclusive_group()
     output.add_argument('-q', '--quiet', action='store_true', help='only print the total')
     output.add_argument('--json', action='store_true', help='print the counts as JSON')
+    parser.add_argument('--min', type=int, metavar='N', help='fail if there are fewer than N words in total')
+    parser.add_argument('--max', type=int, metavar='N', help='fail if there are more than N words in total')
+    parser.add_argument('--wpm', type=positive_int, metavar='N', help='show the reading time, at N words per minute')
     args = parser.parse_intermixed_args()  # Allows options between files
 
     files = []
     for file in find_files(args.files):
         files.append({'file': file, 'words': get_count([file], args.include_code)})
-    report = {'words': sum(file['words'] for file in files), 'files': files}
+    words = sum(file['words'] for file in files)
+    report = {'words': words, 'files': files}
+    if args.wpm:
+        report['minutes'] = math.ceil(words / args.wpm)
 
     if args.json:
         print(json.dumps(report, indent=2))
     else:
         if not args.quiet:
             print_details(report)
-        print(report['words'])
+        print(words)
+
+    if args.min is not None and words < args.min:
+        sys.exit(f'Too few words: {words}, but the minimum is {args.min}')
+    if args.max is not None and words > args.max:
+        sys.exit(f'Too many words: {words}, but the maximum is {args.max}')
 
 
 if __name__ == '__main__':
