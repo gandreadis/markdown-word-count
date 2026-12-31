@@ -1,4 +1,5 @@
 """End-to-end tests, which run the installed `mwc` command. Run `pip install .` first, or they are skipped."""
+import json
 import os
 import shutil
 import subprocess
@@ -55,6 +56,20 @@ class TestInstalledCommand(TestCase):
 
     def test_standard_input(self):
         self.assertEqual(self.run_mwc("-", stdin="# Één\n\ntwee"), (0, ["Number of words in file -", "2"]))
+
+    def test_quiet(self):
+        self.write("one.md", b"one")
+        self.write("two.md", b"one two")
+        self.assertEqual(self.run_mwc("--quiet", "one.md", "two.md"), (0, ["3"]))
+
+    def test_json(self):
+        self.write("one.md", b"one")
+        self.write("two.md", b"one two")
+        code, lines = self.run_mwc("--json", "one.md", "two.md")
+        self.assertEqual((code, json.loads("\n".join(lines))), (0, {
+            "words": 3,
+            "files": [{"file": "one.md", "words": 1}, {"file": "two.md", "words": 2}],
+        }))
 
     def test_empty_file(self):
         self.write("empty.md", b"")

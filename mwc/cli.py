@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -40,23 +41,37 @@ def get_count(files, include_code=False):
     return sum(count_words_in_markdown(read_file(file), include_code) for file in files)
 
 
+def print_details(report):
+    files = report['files']
+    if len(files) == 1:
+        print(f"Number of words in file {files[0]['file']}")
+    else:
+        for file in files:
+            print(f"{file['file']}: {file['words']}")
+        print(f"Words across {len(files)} files")
+
+
 def main():
     parser = argparse.ArgumentParser(prog='mwc', description='Count the words in one or more Markdown files.')
     parser.add_argument('files', nargs='+', metavar='FILE',
                         help='a Markdown file, a folder with Markdown files, or - for standard input')
     parser.add_argument('--include-code', action='store_true', help='count the words in code blocks as well')
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument('-q', '--quiet', action='store_true', help='only print the total')
+    output.add_argument('--json', action='store_true', help='print the counts as JSON')
     args = parser.parse_intermixed_args()  # Allows options between files
 
-    files = find_files(args.files)
-    counts = [get_count([file], args.include_code) for file in files]
+    files = []
+    for file in find_files(args.files):
+        files.append({'file': file, 'words': get_count([file], args.include_code)})
+    report = {'words': sum(file['words'] for file in files), 'files': files}
 
-    if len(files) == 1:
-        print(f"Number of words in file {files[0]}")
+    if args.json:
+        print(json.dumps(report, indent=2))
     else:
-        for file, count in zip(files, counts):
-            print(f"{file}: {count}")
-        print(f"Words across {len(files)} files")
-    print(sum(counts))
+        if not args.quiet:
+            print_details(report)
+        print(report['words'])
 
 
 if __name__ == '__main__':
