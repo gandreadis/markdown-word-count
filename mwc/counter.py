@@ -71,7 +71,7 @@ def _raw_block_end(line):
 
     html = RAW_HTML.match(line)
     if html:
-        end = re.compile(r'.*</%s' % html.group(1), re.IGNORECASE)
+        end = re.compile(r'.*?(?=</%s)' % html.group(1), re.IGNORECASE)
         return None if end.match(line) else end
 
     return None
@@ -92,10 +92,14 @@ def _remove_code_and_definitions(text, include_code):
         is_bullet = content.startswith(('-', '*'))
 
         if raw_block_end:
+            end = raw_block_end.match(content)
             if include_code:
                 # Indented, so that a "# comment" is not seen as a heading
                 kept.append('    ' + line)
-            if raw_block_end.match(content):
+            elif end:
+                # Text can follow a closing HTML tag
+                kept.append(content[end.end():])
+            if end:
                 raw_block_end = None
             continue
 
