@@ -36,10 +36,10 @@ mwc test/*.md
 
 ### Manually
 
-If you want to clone the repo and run the Python script manually, run:
+If you want to clone the repo and run the Python script manually, run this in its folder:
 
 ```
-python mwc/cli.py myfile.md
+python -m mwc.cli myfile.md
 ```
 
 If this doesn't work, try `python3` instead of `python`.
