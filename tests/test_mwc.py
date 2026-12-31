@@ -48,9 +48,29 @@ class TestMWC(TestCase):
     def test_file_does_not_exist(self):
         # Test if program works when file or folder doesn't exist
         testargs = ["mwc.cli", "something.md"]
-        with patch.object(sys, 'argv', testargs):
-            with self.assertRaises(SystemExit):
+        with patch.object(sys, 'argv', testargs), patch('sys.stdout', new_callable=io.StringIO) as stdout:
+            with self.assertRaises(SystemExit) as error:
                 main()
+        self.assertEqual(error.exception.code, 1)
+        self.assertIn("something.md", stdout.getvalue())
+
+    def test_file_is_not_utf8(self):
+        with open("latin1.md", "wb") as f:
+            f.write("café".encode("latin-1"))
+        testargs = ["mwc.cli", "latin1.md"]
+        with patch.object(sys, 'argv', testargs), patch('sys.stdout', new_callable=io.StringIO) as stdout:
+            with self.assertRaises(SystemExit) as error:
+                main()
+        self.assertEqual(error.exception.code, 1)
+        self.assertIn("latin1.md", stdout.getvalue())
+        os.remove("latin1.md")
+
+    def test_help(self):
+        for flag in ("-h", "--help"):
+            with patch.object(sys, 'argv', ["mwc.cli", flag]), \
+                    patch('sys.stdout', new_callable=io.StringIO) as stdout:
+                self.assertIsNone(main())
+            self.assertIn("Usage: mwc", stdout.getvalue())
 
     def test_simple_text(self):
         text = textwrap.dedent("""
