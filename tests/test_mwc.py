@@ -233,7 +233,7 @@ foo bar
     def test_less_than_sign(self):
         self.assert_counts([
             ("if a < b then\n\nmany words here\n\n> quoted text", 9),
-            ("when $0 < k < 1$ and c > d ok", 8),
+            ("when 0 < k < 1 and c > d ok", 8),
             ("x <- y and z -> w", 5),
         ])
 
@@ -257,12 +257,27 @@ foo bar
             ("one two\n  three four", 4),
         ])
 
-    def test_indented_lines_in_raw_blocks(self):
+    def test_raw_blocks(self):
+        for text, count, count_with_code in [
+            ("```python\nif x\n\n    return y\n```\none", 1, 5),
+            ("- one\n\n  ~~~\n  some code\n  ~~~\n\n  two", 2, 4),
+            ("1. ```bash\n   some code\n   ```\n2. one\n\ntwo", 2, 4),
+            ("<pre>\nsome code\n</pre>\none", 1, 3),
+            ("one\n\n    some code", 1, 3),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(count_words_in_markdown(text), count)
+                self.assertEqual(count_words_in_markdown(text, include_code=True), count_with_code)
+
+    def test_math(self):
         self.assert_counts([
-            ("```\nif x\n    return y\n```\none", 3),
-            ("- one\n\n  ```\n  some code\n  ```\n\n  two", 2),
-            ("<style>\n  a { color: red }\n</style>\none", 1),
-            ("$$\n  a = b\n$$\n\n  one two", 4),
+            ("$$\n  a = b\n$$\n\n  one two", 2),
+            ("$$a = b$$ one $x + y$, two $z$", 2),
+            ("costs $5 and $10, or $5-$10", 6),
+            ("one \\$x and y$ two", 5),
+            ("one$$ two\n\nthree$$ four", 4),
+            ("Set `$HOME` and `$PATH` or `foo$` first", 7),
+            ("$USER's home is /home/$USER here", 5),
         ])
 
     def test_blank_line_with_spaces(self):
