@@ -52,6 +52,8 @@ Add `--wpm 200` to show the reading time at 200 words per minute.
 
 Add `--headings` to show the count of the text under each heading. The text under a subheading is only counted there, so these counts add up to the total.
 
+Add `--top 10` to show the ten most used words.
+
 Code blocks are not counted, unless you add `--include-code`.
 
 ### Manually

@@ -1,5 +1,7 @@
 import re
+from collections import Counter
 from html import unescape
+from unicodedata import category
 
 # YAML or TOML metadata at the very start of the file
 FRONT_MATTER = re.compile(
@@ -147,6 +149,10 @@ def _is_word(text):
     return any(char.isalnum() for char in text)
 
 
+def _strip_punctuation(word):
+    return word.strip(''.join(char for char in word if category(char)[0] in 'PS'))
+
+
 def _remove_blocks(markdown, include_code):
     """Remove everything that needs to be recognized before the text can be split into sections."""
     # Byte order mark, line endings and tabs
@@ -161,7 +167,7 @@ def _remove_blocks(markdown, include_code):
     return re.sub(r'{#[^}\n]*}', '', text)
 
 
-def _count_words(text):
+def _split_words(text):
     text = TASK_BOX.sub(r'\1', text)
     text = ENUMERATION.sub('', text)
     text = ALERT.sub(r'\1', text)
@@ -176,11 +182,17 @@ def _count_words(text):
     text = text.replace('—', ' ')
     text = CJK.sub(r' \g<0> ', text)
 
-    return sum(_is_word(word) for word in text.split())
+    return [word for word in text.split() if _is_word(word)]
 
 
 def count_words_in_markdown(markdown, include_code=False):
-    return _count_words(_remove_blocks(markdown, include_code))
+    return len(_split_words(_remove_blocks(markdown, include_code)))
+
+
+def count_each_word(markdown, include_code=False):
+    """Return a Counter of the words, in lowercase and without the punctuation around them."""
+    words = _split_words(_remove_blocks(markdown, include_code))
+    return Counter(_strip_punctuation(word).lower() for word in words)
 
 
 def count_words_by_heading(markdown, include_code=False):
@@ -192,12 +204,12 @@ def count_words_by_heading(markdown, include_code=False):
     headings = list(HEADING.finditer(text))
     starts = [heading.start() for heading in headings] + [len(text)]
 
-    words_before = _count_words(text[:starts[0]])
+    words_before = len(_split_words(text[:starts[0]]))
     sections = [(0, None, words_before)] if words_before else []
     for heading, start, end in zip(headings, starts, starts[1:]):
         marker, title, underlined_title, underline = heading.groups()
         level = len(marker) if marker else 1 if underline.startswith('=') else 2
         # Without the "#" signs that can close a heading
         title = re.sub(r'(?:^| )#+ *$', '', title or underlined_title or '').strip()
-        sections.append((level, title, _count_words(text[start:end])))
+        sections.append((level, title, len(_split_words(text[start:end]))))
     return sections

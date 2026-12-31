@@ -5,9 +5,10 @@ import json
 import math
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 
-from mwc.counter import count_words_by_heading, count_words_in_markdown
+from mwc.counter import count_each_word, count_words_by_heading, count_words_in_markdown
 
 EXTENSIONS = ('.md', '.markdown', '.mdx')
 
@@ -57,6 +58,10 @@ def print_details(report):
         for heading in file.get('headings', []):
             title = heading['title'] or '(no heading)'
             print(f"{'  ' * heading['level']}{title}: {heading['words']}")
+    if 'top' in report:
+        print('Most used words:')
+        for word in report['top']:
+            print(f"  {word['word']}: {word['count']}")
     if 'minutes' in report:
         print(f"Reading time in minutes: {report['minutes']}")
     if len(files) == 1:
@@ -75,6 +80,8 @@ def main():
     output.add_argument('--json', action='store_true', help='print the counts as JSON')
     parser.add_argument('--headings', action='store_true',
                         help='show the count of the text under each heading, without its subheadings')
+    parser.add_argument('--top', type=positive_int, metavar='N',
+                        help='show the N most used words and how often they are used')
     parser.add_argument('--min', type=int, metavar='N', help='fail if there are fewer than N words in total')
     parser.add_argument('--max', type=int, metavar='N', help='fail if there are more than N words in total')
     parser.add_argument('--wpm', type=positive_int, metavar='N', help='show the reading time, at N words per minute')
@@ -85,6 +92,7 @@ def main():
         sys.stdout.reconfigure(errors='replace')
 
     files = []
+    frequencies = Counter()
     for file in find_files(args.files):
         markdown = read_file(file)
         entry = {'file': file, 'words': count_words_in_markdown(markdown, args.include_code)}
@@ -94,8 +102,12 @@ def main():
                 for level, title, words in count_words_by_heading(markdown, args.include_code)
             ]
         files.append(entry)
+        if args.top:
+            frequencies.update(count_each_word(markdown, args.include_code))
     words = sum(file['words'] for file in files)
     report = {'words': words, 'files': files}
+    if args.top:
+        report['top'] = [{'word': word, 'count': count} for word, count in frequencies.most_common(args.top)]
     if args.wpm:
         report['minutes'] = math.ceil(words / args.wpm)
 
