@@ -303,6 +303,8 @@ foo bar
             ("[![build status][badge]][link]\n\none", 1),
             ("as shown by\n[12] that models work\n[^1] and more\n[^1]: a note\n[2] another", 8),
             ("References\n---\n[1] a note\n[2] another\n\n***\n[3] another", 1),
+            ("[Name]: one two\nthree\n[a, b]: four or five", 9),
+            ("[a]: url 'some title'\n[b]: <some url> (title)\n[//]: # (some\n  comment)\n[c]:\n  url\n\none", 1),
         ])
 
     def test_text_after_header_id(self):

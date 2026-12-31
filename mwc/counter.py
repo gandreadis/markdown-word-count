@@ -11,8 +11,10 @@ FRONT_MATTER = re.compile(
 # Only a comment outside inline code can span multiple lines
 COMMENT = re.compile(r'<!--[^\n]*?-->|(?<!`)<!--.*?-->', re.DOTALL)
 
-# Footnote and link definitions: "[^1]: note" and "[ref]: https://..."
-DEFINITION = re.compile(r'\[[^\]]+\]:')
+# "[^1]: note", or "[ref]: url" and "[ref]: url "title"", but not text such as "[Name]: some words".
+# The title can continue on the next line.
+DEFINITION = re.compile(
+    r'\[(?:\^[^\]]*|[0-9]+)\]:|\[[^\]]+\]:(?:\s*(?:<[^<>]*>|\S+)(?:\s+["\'(](?:.*["\')]|[^"\')]*))?)?$')
 
 # "[1] note" or "[^1] note". Directly below a line of text, this is a reference at the start of a wrapped line.
 NOTE = re.compile(r'\[(?:\^[^\]]*\](?!\()|[0-9]+\](?![(\[]))')
