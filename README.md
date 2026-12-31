@@ -49,8 +49,11 @@ If this doesn't work, try `python3` instead of `python`.
 Run this to execute all tests:
 
 ```
+pip install .
 python -m unittest discover
 ```
+
+The end-to-end tests run the installed `mwc` command. They are skipped if it isn't installed.
 
 ## 💬 Ports to Other Programming Languages
 
