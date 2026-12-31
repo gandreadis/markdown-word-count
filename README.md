@@ -40,6 +40,8 @@ Use `-` to read from standard input:
 cat text1.md | mwc -
 ```
 
+For scripts, `--quiet` prints only the total, and `--json` prints all counts as JSON.
+
 Code blocks are not counted, unless you add `--include-code`.
 
 ### Manually
