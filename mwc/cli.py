@@ -10,10 +10,15 @@ def get_count(files):
     count = 0
     for file in files:
         if not os.path.isfile(file):
-            print('The file at the given location {file} could not be opened')
+            print(f'The file at the given location {file} could not be opened')
             sys.exit(1)
-        with open(file, 'r', encoding='utf8') as f:
-            count += count_words_in_markdown(f.read())
+        try:
+            with open(file, 'r', encoding='utf8') as f:
+                markdown = f.read()
+        except UnicodeDecodeError:
+            print(f'The file at the given location {file} could not be read, because it is not encoded as UTF-8')
+            sys.exit(1)
+        count += count_words_in_markdown(markdown)
 
     return count
 
@@ -30,6 +35,11 @@ def main():
         sys.exit(1)
 
     files = sys.argv[1:]
+
+    if '-h' in files or '--help' in files:
+        print('Usage: mwc FILE [FILE ...]')
+        print('Count the words in one or more Markdown files.')
+        return
 
     count = get_count(files)
 
