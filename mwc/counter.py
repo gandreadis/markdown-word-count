@@ -31,6 +31,10 @@ MATH = re.compile(
     r'^[ >*+-]*\$\$(?!\$)(?:(?!\n\n).)+?\$\$'
     r'|(?<![\\$])\$\$?(?![\s$)])[^$`\n]*(?<![\s\\])\$\$?(?![0-9A-Za-z_${])', re.DOTALL | re.MULTILINE)
 
+# GitHub's "$`x + y`$". Other inline code is matched as well, to not see the text between "`a$`" and "`$b`" as math.
+CODE_OR_MATH = re.compile(
+    r'((?<!`)(`+)(?!`)(?:(?!\n\n).)+?(?<!`)\2(?!`))|(?<!\\)\$`(?!\s)[^`\n]+(?<!\s)`\$', re.DOTALL)
+
 # Hugo shortcodes, such as "{{< figure src="a.png" >}}" or "{{% note %}}"
 SHORTCODE = re.compile(r'{{[<%][^{}]*[%>]}}')
 
@@ -165,6 +169,7 @@ def _remove_blocks(markdown, include_code):
     text = FRONT_MATTER.sub('', text)
     text = COMMENT.sub('', text)
     text = _remove_code_and_definitions(text, include_code)
+    text = CODE_OR_MATH.sub(r'\1', text)
     text = MATH.sub('', text)
     text = SHORTCODE.sub('', text)
     # Custom header IDs

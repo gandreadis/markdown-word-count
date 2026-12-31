@@ -278,6 +278,10 @@ foo bar
             ("one$$ two\n\nthree$$ four", 4),
             ("Set `$HOME` and `$PATH` or `foo$` first", 7),
             ("$USER's home is /home/$USER here", 5),
+            ("one $`x + y`$, two ($`z`$)", 2),
+            ("Not `^a.$`, but `$b` (`$`-sign) or `$`—one—`$(c)`", 8),
+            ("Use ``a`b`` or `c$`, but not (`$d`)", 7),
+            ("Some `wrapped\ncode` or `c$`, but not (`$d`)", 8),
         ])
 
     def test_blank_line_with_spaces(self):
