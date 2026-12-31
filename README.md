@@ -34,6 +34,8 @@ mwc text1.md text2.md
 mwc test/*.md
 ```
 
+Code blocks are not counted, unless you add `--include-code`.
+
 ### Manually
 
 If you want to clone the repo and run the Python script manually, run this in its folder:

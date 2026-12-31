@@ -22,10 +22,13 @@ class TestInstalledCommand(TestCase):
         with open(os.path.join(self.folder, name), "wb") as f:
             f.write(content)
 
-    def run_mwc(self, *args):
+    def run_command(self, *args):
         # Run outside the repository, so that the installed package is used and not the local one
-        result = subprocess.run([MWC] + list(args), cwd=self.folder, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+        return subprocess.run([MWC] + list(args), cwd=self.folder, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+
+    def run_mwc(self, *args):
+        result = self.run_command(*args)
         self.assertEqual(result.stderr, "")
         return result.returncode, result.stdout.splitlines()
 
@@ -54,21 +57,27 @@ class TestInstalledCommand(TestCase):
 
     def test_help(self):
         code, lines = self.run_mwc("--help")
-        self.assertEqual((code, lines[0]), (0, "Usage: mwc FILE [FILE ...]"))
+        self.assertEqual(code, 0)
+        self.assertTrue(lines[0].startswith("usage: mwc"), lines[0])
+
+    def test_include_code(self):
+        self.write("code.md", b"one\n\n```\nsome code\n```\n")
+        self.assertEqual(self.run_mwc("code.md")[1][-1], "1")
+        self.assertEqual(self.run_mwc("code.md", "--include-code", "code.md")[1][-1], "6")
 
     def test_errors(self):
         self.write("latin1.md", "café".encode("latin-1"))
         os.mkdir(os.path.join(self.folder, "folder"))
-        for args, message in [
-            ([], "Provide the Markdown file"),
-            (["missing.md"], "missing.md could not be opened"),
-            (["folder"], "folder could not be opened"),
-            (["latin1.md"], "latin1.md could not be read"),
+        for args, code, message in [
+            ([], 2, "required: FILE"),
+            (["missing.md"], 1, "missing.md could not be opened"),
+            (["folder"], 1, "folder could not be opened"),
+            (["latin1.md"], 1, "latin1.md could not be read"),
         ]:
             with self.subTest(args=args):
-                code, lines = self.run_mwc(*args)
-                self.assertEqual((code, len(lines)), (1, 1))
-                self.assertIn(message, lines[0])
+                result = self.run_command(*args)
+                self.assertEqual((result.returncode, result.stdout), (code, ""))
+                self.assertIn(message, result.stderr)
 
     def test_package_description(self):
         from importlib.metadata import metadata
