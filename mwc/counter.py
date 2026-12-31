@@ -15,6 +15,12 @@ LIST_MARKER = re.compile(r'(?:[-*+]|[0-9]{1,9}[.)]|#\.)(?:[ ]+|$)')
 FENCE = re.compile(r'(`{3,})[^`]*$|(~{3,})')
 RAW_HTML = re.compile(r'<(script|style|pre)\b', re.IGNORECASE)
 
+# A paragraph starting with "$$", or "$...$" and "$$...$$" on one line. To not see amounts ("$5 and $10") or variables
+# ("`$HOME` and `$PATH`") as math, the text can't have spaces next to the "$", and no backticks.
+MATH = re.compile(
+    r'^[ >*+-]*\$\$(?!\$)(?:(?!\n\n).)+?\$\$'
+    r'|(?<![\\$])\$\$?(?![\s$)])[^$`\n]*(?<![\s\\])\$\$?(?![0-9A-Za-z_${])', re.DOTALL | re.MULTILINE)
+
 TASK_BOX = re.compile(r'^([ >]*(?:[-*+]|[0-9]+[.)])[ ]+)\[[ xX]\](?=\s)', re.MULTILINE)
 
 # "1.", "1.2." or "#." at the start of a line, possibly inside a heading, quote, list or emphasis
@@ -36,7 +42,7 @@ HTML_TAG = re.compile(
 
 
 def _raw_block_end(line):
-    """Return a pattern for the end of the raw block (code, script or math) that this line opens, if any."""
+    """Return a pattern for the end of the raw block (code or script) that this line opens, if any."""
     fence = FENCE.match(line)
     if fence:
         marker = fence.group(1) or fence.group(2)
@@ -47,14 +53,11 @@ def _raw_block_end(line):
         end = re.compile(r'.*</%s' % html.group(1), re.IGNORECASE)
         return None if end.match(line) else end
 
-    if line.startswith('$$') and '$$' not in line[2:]:
-        return re.compile(r'.*\$\$')
-
     return None
 
 
-def _remove_code_and_definitions(text):
-    """Remove indented code blocks, footnotes and link definitions, but keep indented text in lists."""
+def _remove_code_and_definitions(text, include_code):
+    """Remove code blocks (unless included), footnotes and link definitions, but keep indented text in lists."""
     kept = []
     list_offsets = []  # Columns at which the text of the enclosing list items starts
     raw_block_end = None
@@ -68,8 +71,7 @@ def _remove_code_and_definitions(text):
         is_bullet = content.startswith(('-', '*'))
 
         if raw_block_end:
-            # Only count the lines of these blocks that are not indented
-            if indent < 2 or is_bullet:
+            if include_code:
                 kept.append(line)
             if raw_block_end.match(content):
                 raw_block_end = None
@@ -94,6 +96,8 @@ def _remove_code_and_definitions(text):
 
         base = list_offsets[-1] if list_offsets else 0
         if not in_paragraph and indent >= base + 4 and not is_bullet:
+            if include_code:
+                kept.append(line)
             continue
 
         if DEFINITION.match(content):
@@ -101,15 +105,18 @@ def _remove_code_and_definitions(text):
             in_paragraph = False
             continue
 
+        if marker:
+            list_offsets.append(indent + len(marker.group()))
+            content = content[marker.end():]
+
         raw_block_end = _raw_block_end(content)
         if raw_block_end:
             in_paragraph = False
-            if indent < 2:
+            # The rest of the first line of a fenced block is not code, but its language
+            if include_code and not FENCE.match(content):
                 kept.append(line)
             continue
 
-        if marker:
-            list_offsets.append(indent + len(marker.group()))
         in_paragraph = not re.match(r'#{1,6}[ ]', content)
         kept.append(line)
 
@@ -120,13 +127,14 @@ def _is_punctuation(word):
     return all(unicodedata.category(char).startswith('P') for char in word)
 
 
-def count_words_in_markdown(markdown):
+def count_words_in_markdown(markdown, include_code=False):
     # Byte order mark, line endings and tabs
     text = markdown.lstrip('\ufeff').replace('\r\n', '\n').expandtabs(4)
 
     text = FRONT_MATTER.sub('', text)
     text = COMMENT.sub('', text)
-    text = _remove_code_and_definitions(text)
+    text = _remove_code_and_definitions(text, include_code)
+    text = MATH.sub('', text)
     # Custom header IDs
     text = re.sub(r'{#[^}\n]*}', '', text)
     text = TASK_BOX.sub(r'\1', text)
