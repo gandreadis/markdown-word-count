@@ -40,8 +40,6 @@ def main():
         print(f"Words across {len(files)} files")
         print(count)
 
-    return count
-
 
 if __name__ == '__main__':
     main()
