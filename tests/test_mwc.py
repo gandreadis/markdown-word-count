@@ -6,7 +6,7 @@ import shutil
 import textwrap
 from unittest import TestCase
 
-from mwc.counter import count_words_in_markdown
+from mwc.counter import count_words_by_heading, count_words_in_markdown
 from mwc.cli import get_count, main
 
 try:
@@ -364,6 +364,21 @@ foo bar
             ("They\nimport tea from 'China'", 5),
             ("import tea from 'China' today", 5),
         ])
+
+    def test_count_by_heading(self):
+        for text, sections in [
+            ("", []),
+            ("one\n# Two ##\nthree\n## 1. Four {#id}\n", [(0, None, 1), (1, "Two", 2), (2, "1. Four", 1)]),
+            ("One\n===\n\nTwo\n---\nthree", [(1, "One", 1), (2, "Two", 2)]),
+            ("#\none\n\n#two", [(1, "", 2)]),
+            ("- one\n  two\n---\n> three\n---", [(0, None, 3)]),
+            ("one\n```\n# two\n```\n---", [(0, None, 1)]),
+            ("<div>\none\n</div>\n---\n---", [(0, None, 1)]),
+            ("{{< note\n# one >}}\ntwo", [(0, None, 1)]),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(count_words_by_heading(text), sections)
+        self.assertEqual(count_words_by_heading("# One\n```\n# two\n```", include_code=True), [(1, "One", 2)])
 
     def test_byte_order_mark(self):
         self.assert_counts([("\ufeff# One", 1)])

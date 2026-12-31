@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from mwc.counter import count_words_in_markdown
+from mwc.counter import count_words_by_heading, count_words_in_markdown
 
 EXTENSIONS = ('.md', '.markdown', '.mdx')
 
@@ -51,9 +51,12 @@ def positive_int(text):
 
 def print_details(report):
     files = report['files']
-    if len(files) > 1:
-        for file in files:
+    for file in files:
+        if len(files) > 1:
             print(f"{file['file']}: {file['words']}")
+        for heading in file.get('headings', []):
+            title = heading['title'] or '(no heading)'
+            print(f"{'  ' * heading['level']}{title}: {heading['words']}")
     if 'minutes' in report:
         print(f"Reading time in minutes: {report['minutes']}")
     if len(files) == 1:
@@ -70,14 +73,27 @@ def main():
     output = parser.add_mutually_exclusive_group()
     output.add_argument('-q', '--quiet', action='store_true', help='only print the total')
     output.add_argument('--json', action='store_true', help='print the counts as JSON')
+    parser.add_argument('--headings', action='store_true',
+                        help='show the count of the text under each heading, without its subheadings')
     parser.add_argument('--min', type=int, metavar='N', help='fail if there are fewer than N words in total')
     parser.add_argument('--max', type=int, metavar='N', help='fail if there are more than N words in total')
     parser.add_argument('--wpm', type=positive_int, metavar='N', help='show the reading time, at N words per minute')
     args = parser.parse_intermixed_args()  # Allows options between files
 
+    # On Windows, the output may not support all characters
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(errors='replace')
+
     files = []
     for file in find_files(args.files):
-        files.append({'file': file, 'words': get_count([file], args.include_code)})
+        markdown = read_file(file)
+        entry = {'file': file, 'words': count_words_in_markdown(markdown, args.include_code)}
+        if args.headings:
+            entry['headings'] = [
+                {'level': level, 'title': title, 'words': words}
+                for level, title, words in count_words_by_heading(markdown, args.include_code)
+            ]
+        files.append(entry)
     words = sum(file['words'] for file in files)
     report = {'words': words, 'files': files}
     if args.wpm:

@@ -12,6 +12,10 @@ COMMENT = re.compile(r'<!--[^\n]*?-->|(?<!`)<!--.*?-->', re.DOTALL)
 # Footnote and link definitions: "[^1]: note", "[ref]: https://...", "[1] note"
 DEFINITION = re.compile(r'\[(?:\^[^\]]*\](?!\()|[^\]]+\]:|[0-9]+\](?![(\[]))')
 
+# "# Title" or a title underlined with "===" or "---"
+HEADING = re.compile(
+    r'^(?: {0,3}(#{1,6})(?: (.*))?|(?![>|#<]|[-*_ ]+$|[-*+] |[0-9]+[.)] )(\S.*)\n {0,3}(=+|--+) *)$', re.MULTILINE)
+
 # "import Chart from './chart.js'" in MDX
 MDX_IMPORT = re.compile(r'import (?:.* from )?(["\'])[^"\']+\1;?$')
 
@@ -87,7 +91,8 @@ def _remove_code_and_definitions(text, include_code):
 
         if raw_block_end:
             if include_code:
-                kept.append(line)
+                # Indented, so that a "# comment" is not seen as a heading
+                kept.append('    ' + line)
             if raw_block_end.match(content):
                 raw_block_end = None
             continue
@@ -128,8 +133,8 @@ def _remove_code_and_definitions(text, include_code):
         if raw_block_end:
             in_paragraph = False
             # The rest of the first line of a fenced block is not code, but its language
-            if include_code and not FENCE.match(content):
-                kept.append(line)
+            # The blank line stops a "---" after the block from turning the text before it into a heading.
+            kept.append(line if include_code and not FENCE.match(content) else '')
             continue
 
         in_paragraph = not re.match(r'#{1,6}[ ]', content)
@@ -142,7 +147,8 @@ def _is_word(text):
     return any(char.isalnum() for char in text)
 
 
-def count_words_in_markdown(markdown, include_code=False):
+def _remove_blocks(markdown, include_code):
+    """Remove everything that needs to be recognized before the text can be split into sections."""
     # Byte order mark, line endings and tabs
     text = markdown.lstrip('\ufeff').replace('\r\n', '\n').expandtabs(4)
 
@@ -150,12 +156,15 @@ def count_words_in_markdown(markdown, include_code=False):
     text = COMMENT.sub('', text)
     text = _remove_code_and_definitions(text, include_code)
     text = MATH.sub('', text)
+    text = SHORTCODE.sub('', text)
     # Custom header IDs
-    text = re.sub(r'{#[^}\n]*}', '', text)
+    return re.sub(r'{#[^}\n]*}', '', text)
+
+
+def _count_words(text):
     text = TASK_BOX.sub(r'\1', text)
     text = ENUMERATION.sub('', text)
     text = ALERT.sub(r'\1', text)
-    text = SHORTCODE.sub('', text)
     text = IMAGE.sub('', text)
     # Footnote references, but not links with a number as their text or regular expressions such as `[^/]`
     text = re.sub(r'(?<!`)\[(?:\^[^\[\]\s]+|[0-9]+)\](?!\()', '', text)
@@ -168,3 +177,27 @@ def count_words_in_markdown(markdown, include_code=False):
     text = CJK.sub(r' \g<0> ', text)
 
     return sum(_is_word(word) for word in text.split())
+
+
+def count_words_in_markdown(markdown, include_code=False):
+    return _count_words(_remove_blocks(markdown, include_code))
+
+
+def count_words_by_heading(markdown, include_code=False):
+    """Return the level, title and word count of each section. Text before the first heading has level 0.
+
+    The heading itself is included in the count, but its subsections are not.
+    """
+    text = _remove_blocks(markdown, include_code)
+    headings = list(HEADING.finditer(text))
+    starts = [heading.start() for heading in headings] + [len(text)]
+
+    words_before = _count_words(text[:starts[0]])
+    sections = [(0, None, words_before)] if words_before else []
+    for heading, start, end in zip(headings, starts, starts[1:]):
+        marker, title, underlined_title, underline = heading.groups()
+        level = len(marker) if marker else 1 if underline.startswith('=') else 2
+        # Without the "#" signs that can close a heading
+        title = re.sub(r'(?:^| )#+ *$', '', title or underlined_title or '').strip()
+        sections.append((level, title, _count_words(text[start:end])))
+    return sections
